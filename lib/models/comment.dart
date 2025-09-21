@@ -31,5 +31,4 @@ class Comment {
       date: (map['date'] as Timestamp).toDate(),
     );
   }
-
 }

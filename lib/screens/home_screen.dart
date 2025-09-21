@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/diary_entry.dart';
@@ -13,84 +14,24 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
+class _HomeScreenState extends State<HomeScreen> {
   final DiaryService _diaryService = DiaryService();
   final CommentService _commentService = CommentService();
-  List<DiaryEntry> _entries = [];
-  Map<String, List<Comment>> _entryComments = {}; // 每篇日记的评论
-  bool _isLoading = true;
+
   DateTime? _selectedDate;
+
+  // ✅ 固定 entries 的流，避免在 build 里 new stream
+  late final Stream<List<DiaryEntry>> _entriesStream;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    loadEntries();
+    _entriesStream = _diaryService.watchUserEntries();
   }
 
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      // 当应用恢复时刷新评论
-      loadRecentComments();
-    }
-  }
-
-  Future<void> loadEntries() async {
-    setState(() {
-      _isLoading = true;
-    });
-
-    try {
-      final entries = await _diaryService.getAllEntriesSorted();
-      setState(() {
-        _entries = entries;
-        _isLoading = false;
-      });
-      // 加载完日记后，加载评论
-      loadRecentComments();
-    } catch (e) {
-      setState(() {
-        _isLoading = false;
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error loading entries: $e')),
-      );
-    }
-  }
-
-  Future<void> loadRecentComments() async {
-    try {
-      final entryComments = <String, List<Comment>>{};
-
-      // 为每篇日记加载评论
-      for (final entry in _entries) {
-        final comments = await _commentService.getCommentsForEntry(entry.id);
-        // 按时间排序，最新的在前，最多取2条
-        comments.sort((a, b) => b.date.compareTo(a.date));
-        entryComments[entry.id] = comments.take(2).toList();
-      }
-
-      setState(() {
-        _entryComments = entryComments;
-      });
-    } catch (e) {
-      // 忽略错误
-    }
-  }
-
-  List<DiaryEntry> get _filteredEntries {
-    if (_selectedDate == null) {
-      return _entries;
-    }
-
-    return _entries.where((entry) {
+  List<DiaryEntry> _filteredEntries(List<DiaryEntry> entries) {
+    if (_selectedDate == null) return entries;
+    return entries.where((entry) {
       return entry.date.year == _selectedDate!.year &&
           entry.date.month == _selectedDate!.month &&
           entry.date.day == _selectedDate!.day;
@@ -105,17 +46,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       lastDate: DateTime.now().add(const Duration(days: 1)),
     );
     if (picked != null) {
-      setState(() {
-        _selectedDate = picked;
-      });
+      setState(() => _selectedDate = picked);
     }
   }
 
-  void _clearDateFilter() {
-    setState(() {
-      _selectedDate = null;
-    });
-  }
+  void _clearDateFilter() => setState(() => _selectedDate = null);
 
   @override
   Widget build(BuildContext context) {
@@ -125,8 +60,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         centerTitle: true,
         elevation: 0,
         actions: [
+          // 可留作“心理安慰刷新”，只是重建 UI，不会触发数据拉取（流会自己推送）
           IconButton(
-            onPressed: loadEntries,
+            onPressed: () => setState(() {}),
             icon: const Icon(Icons.refresh),
             tooltip: 'Refresh',
           ),
@@ -134,7 +70,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ),
       body: Column(
         children: [
-          // Date Filter Section
+          // 日期筛选
           Padding(
             padding: const EdgeInsets.all(16),
             child: Card(
@@ -142,10 +78,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 padding: const EdgeInsets.all(16),
                 child: Row(
                   children: [
-                    Icon(
-                      Icons.calendar_today,
-                      color: Theme.of(context).primaryColor,
-                    ),
+                    Icon(Icons.calendar_today,
+                        color: Theme.of(context).primaryColor),
                     const SizedBox(width: 12),
                     Expanded(
                       child: GestureDetector(
@@ -176,28 +110,66 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ),
           ),
 
-          // Entries List
+          // ✅ 用固定的 entries stream
           Expanded(
-            child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : _filteredEntries.isEmpty
-                    ? _buildEmptyState()
-                    : _buildEntriesList(),
+            child: StreamBuilder<List<DiaryEntry>>(
+              stream: _entriesStream,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (snapshot.hasError) {
+                  return _buildError(snapshot.error);
+                }
+
+                final entries = _filteredEntries(snapshot.data ?? []);
+                if (entries.isEmpty) return _buildEmptyState();
+
+                return _buildEntriesListWithComments(entries);
+              },
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildEntriesList() {
+  Widget _buildError(Object? error) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.error_outline, size: 64, color: Colors.red[300]),
+          const SizedBox(height: 16),
+          Text('Error loading entries',
+              style: Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height: 8),
+          Text(
+            error.toString(),
+            style:
+                Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.grey[600]),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 16),
+          ElevatedButton(
+            onPressed: () => setState(() {}),
+            child: const Text('Retry'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEntriesListWithComments(List<DiaryEntry> entries) {
     return RefreshIndicator(
-      onRefresh: loadEntries,
+      // ✅ 下拉只做个动效，真实数据靠流推送
+      onRefresh: () async => Future<void>.delayed(const Duration(milliseconds: 300)),
       child: ListView.builder(
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        itemCount: _filteredEntries.length,
+        itemCount: entries.length,
         itemBuilder: (context, index) {
-          final entry = _filteredEntries[index];
-          return _buildEntryCard(entry);
+          final entry = entries[index];
+          return _buildEntryCardWithComments(entry);
         },
       ),
     );
@@ -208,35 +180,26 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            _selectedDate != null ? Icons.calendar_today : Icons.book_outlined,
-            size: 80,
-            color: Colors.grey[400],
-          ),
+          Icon(_selectedDate != null ? Icons.calendar_today : Icons.book_outlined,
+              size: 80, color: Colors.grey[400]),
           const SizedBox(height: 16),
           Text(
-            _selectedDate != null
-                ? 'No entries found for this date'
-                : 'No diary entries yet',
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  color: Colors.grey[600],
-                ),
+            _selectedDate != null ? 'No entries found for this date' : 'No diary entries yet',
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: Colors.grey[600]),
           ),
           const SizedBox(height: 8),
           Text(
             _selectedDate != null
                 ? 'Try selecting a different date or clear the filter'
                 : 'Tap the Write tab to create your first entry',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Colors.grey[500],
-                ),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.grey[500]),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildEntryCard(DiaryEntry entry) {
+  Widget _buildEntryCardWithComments(DiaryEntry entry) {
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
       elevation: 2,
@@ -244,13 +207,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         onTap: () async {
           await Navigator.push(
             context,
-            MaterialPageRoute(
-              builder: (context) => ViewDiaryScreen(entry: entry),
-            ),
+            MaterialPageRoute(builder: (context) => ViewDiaryScreen(entry: entry)),
           );
-          // Always refresh the list when returning from view screen
-          // This ensures comments and any other changes are reflected
-          loadEntries();
+          // ✅ 返回后无需刷新，流会自动推送
         },
         borderRadius: BorderRadius.circular(12),
         child: Padding(
@@ -274,10 +233,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     const SizedBox(width: 12),
                   ],
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
                       color: _getMoodColor(entry.mood),
                       borderRadius: BorderRadius.circular(12),
@@ -285,10 +241,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     child: Text(
                       entry.mood,
                       style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                      ),
+                        color: Colors.white, fontSize: 12, fontWeight: FontWeight.w500),
                     ),
                   ),
                 ],
@@ -296,62 +249,65 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               const SizedBox(height: 8),
               Text(
                 entry.content,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Colors.grey[700],
-                    ),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.grey[700]),
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
               ),
               const SizedBox(height: 12),
               Row(
                 children: [
-                  Icon(
-                    Icons.calendar_today,
-                    size: 16,
-                    color: Colors.grey[600],
-                  ),
+                  Icon(Icons.calendar_today, size: 16, color: Colors.grey[600]),
                   const SizedBox(width: 4),
                   Text(
                     DateFormat('MMM dd, yyyy').format(entry.date),
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Colors.grey[600],
-                        ),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey[600]),
                   ),
                   const Spacer(),
-                  Icon(
-                    Icons.access_time,
-                    size: 16,
-                    color: Colors.grey[600],
-                  ),
+                  Icon(Icons.access_time, size: 16, color: Colors.grey[600]),
                   const SizedBox(width: 4),
                   Text(
                     DateFormat('HH:mm').format(entry.date),
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Colors.grey[600],
-                        ),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey[600]),
                   ),
                 ],
               ),
 
-              // 显示该日记的评论
-              if (_entryComments[entry.id]?.isNotEmpty == true) ...[
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.grey[50],
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.grey[200]!),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      ...(_entryComments[entry.id]!.map(
-                          (comment) => _buildCommentPreview(comment, entry))),
-                    ],
-                  ),
+              // ✅ 评论：FutureBuilder -> StreamBuilder（实时）
+              StreamBuilder<List<Comment>>(
+                stream: _commentService.watchRecentCommentsForEntry(
+                  diaryEntryId: entry.id,
+                  limit: 2,
                 ),
-              ],
+                builder: (context, commentSnap) {
+                  if (commentSnap.connectionState == ConnectionState.waiting) {
+                    return const SizedBox.shrink(); // 首帧不显示 loading，避免列表抖动
+                  }
+                  if (!commentSnap.hasData || (commentSnap.data ?? []).isEmpty) {
+                    return const SizedBox.shrink();
+                  }
+                  final recentComments = commentSnap.data!; // 已按时间倒序且 limit=2
+
+                  return Column(
+                    children: [
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.grey[50],
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.grey[200]!),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: recentComments
+                              .map((c) => _buildCommentPreview(c, entry))
+                              .toList(),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
             ],
           ),
         ),
@@ -390,14 +346,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           CircleAvatar(
             radius: 10,
             backgroundColor: Theme.of(context).primaryColor.withOpacity(0.7),
-            child: const Text(
-              'U',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 8,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
+            child: const Text('U',
+                style: TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.bold)),
           ),
           const SizedBox(width: 8),
           Expanded(

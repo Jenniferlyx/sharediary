@@ -4,15 +4,13 @@ class UserBinding {
   final String id;
   final String userId1;
   final String? userId2; // 允许为空，表示等待第二个用户
-  final String bindingCode;
   final DateTime createdAt;
   final bool isActive;
 
   UserBinding({
     required this.id,
     required this.userId1,
-    this.userId2, // 改为可选参数
-    required this.bindingCode,
+    this.userId2,
     required this.createdAt,
     required this.isActive,
   });
@@ -25,7 +23,6 @@ class UserBinding {
       id: map['id'],
       userId1: map['userId1'],
       userId2: map['userId2'],
-      bindingCode: map['bindingCode'],
       createdAt: (map['createdAt'] as Timestamp).toDate(),
       isActive: map['isActive'] ?? false,
     );
@@ -37,7 +34,6 @@ class UserBinding {
       'id': id,
       'userId1': userId1,
       'userId2': userId2,
-      'bindingCode': bindingCode,
       'createdAt': Timestamp.fromDate(createdAt),
       'isActive': isActive,
     };
@@ -48,5 +44,22 @@ class UserBinding {
     if (userId1 == currentUserId) return userId2;
     if (userId2 == currentUserId) return userId1;
     return null;
+  }
+
+  // copyWith 方法
+  UserBinding copyWith({
+    String? id,
+    String? userId1,
+    String? userId2,
+    DateTime? createdAt,
+    bool? isActive,
+  }) {
+    return UserBinding(
+      id: id ?? this.id,
+      userId1: userId1 ?? this.userId1,
+      userId2: userId2 ?? this.userId2,
+      createdAt: createdAt ?? this.createdAt,
+      isActive: isActive ?? this.isActive,
+    );
   }
 }

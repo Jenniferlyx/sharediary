@@ -36,18 +36,18 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         WriteDiaryScreen(
           userId: _currentUserId,
           onEntrySaved: () {
-            // Refresh the home screen when an entry is saved
-            (_homeScreenKey.currentState as dynamic)?.loadEntries();
-            // 同时刷新评论
-            (_homeScreenKey.currentState as dynamic)?.loadRecentComments();
+            // The StreamBuilder in HomeScreen will automatically update
+            // Navigate to home tab to show the new entry
+            setState(() {
+              _currentIndex = 0;
+            });
           },
           onNavigateToHome: () {
             // Navigate to home tab (index 0)
             setState(() {
               _currentIndex = 0;
             });
-            // 刷新日记列表和评论
-            (_homeScreenKey.currentState as dynamic)?.loadEntries();
+            // The StreamBuilder will automatically show updates
           },
         ),
         const ProfileScreen(),
@@ -68,10 +68,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             _currentIndex = index;
           });
 
-          // 如果切换到主页，刷新评论
-          if (index == 0) {
-            (_homeScreenKey.currentState as dynamic)?.loadRecentComments();
-          }
+          // The StreamBuilder in HomeScreen will automatically update
+          // No manual refresh needed
         },
         selectedItemColor: Theme.of(context).primaryColor,
         unselectedItemColor: Colors.grey,
