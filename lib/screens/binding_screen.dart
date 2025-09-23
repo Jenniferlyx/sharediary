@@ -175,51 +175,88 @@ class _BindingScreenState extends State<BindingScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Card(
+        Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [Colors.green[50]!, Colors.green[100]!],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.green[200]!, width: 1),
+          ),
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Icon(
-                      Icons.check_circle,
-                      color: Colors.green,
-                      size: 32,
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: Colors.green,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.check_circle,
+                        color: Colors.white,
+                        size: 24,
+                      ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 16),
                     Expanded(
-                      child: Text(
-                        '已绑定',
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: Colors.green,
-                            ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '已绑定',
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleLarge
+                                ?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.green[800],
+                                ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '你现在可以与绑定伙伴共享日记了',
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodyMedium
+                                ?.copyWith(
+                                  color: Colors.green[700],
+                                ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  '你现在可以与绑定伙伴共享日记了',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Colors.grey[600],
-                      ),
                 ),
               ],
             ),
           ),
         ),
-        const SizedBox(height: 16),
-        ElevatedButton.icon(
-          onPressed: _unbind,
-          icon: const Icon(Icons.link_off),
-          label: const Text('解除绑定'),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.red,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 16),
+        const SizedBox(height: 20),
+        Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.red[200]!, width: 1),
+          ),
+          child: ElevatedButton.icon(
+            onPressed: _unbind,
+            icon: const Icon(Icons.link_off, size: 20),
+            label: const Text('解除绑定'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red[50],
+              foregroundColor: Colors.red[700],
+              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
           ),
         ),
       ],
@@ -421,11 +458,28 @@ class _BindingScreenState extends State<BindingScreen> {
       children: [
         // 待处理邀请
         if (_allPendingInvitations.isNotEmpty) ...[
-          Text(
-            _showMorePending ? '待处理邀请' : '待处理邀请',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+            child: Row(
+              children: [
+                Container(
+                  width: 4,
+                  height: 20,
+                  decoration: BoxDecoration(
+                    color: Colors.orange,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
+                const SizedBox(width: 12),
+                Text(
+                  '待处理邀请',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: Colors.black87,
+                      ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 8),
           ..._pendingInvitations.map((invitation) => _buildInvitationCard(
@@ -434,12 +488,28 @@ class _BindingScreenState extends State<BindingScreen> {
               )),
           // 加载更多按钮
           if (_allPendingInvitations.length > 3) ...[
-            const SizedBox(height: 8),
-            TextButton.icon(
-              onPressed: _toggleShowMorePending,
-              icon: Icon(
-                  _showMorePending ? Icons.expand_less : Icons.expand_more),
-              label: Text(_showMorePending ? '收起' : '加载更多'),
+            const SizedBox(height: 12),
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.grey[50],
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.grey[200]!, width: 1),
+              ),
+              child: TextButton.icon(
+                onPressed: _toggleShowMorePending,
+                icon: Icon(
+                  _showMorePending ? Icons.expand_less : Icons.expand_more,
+                  color: Colors.grey[600],
+                ),
+                label: Text(
+                  _showMorePending ? '收起' : '加载更多',
+                  style: TextStyle(color: Colors.grey[600]),
+                ),
+                style: TextButton.styleFrom(
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                ),
+              ),
             ),
           ],
           const SizedBox(height: 16),
@@ -447,11 +517,28 @@ class _BindingScreenState extends State<BindingScreen> {
 
         // 已发送邀请
         if (_allSentInvitations.isNotEmpty) ...[
-          Text(
-            '已发送邀请',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+            child: Row(
+              children: [
+                Container(
+                  width: 4,
+                  height: 20,
+                  decoration: BoxDecoration(
+                    color: Colors.blue,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
+                const SizedBox(width: 12),
+                Text(
+                  '已发送邀请',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: Colors.black87,
+                      ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 8),
           ..._sentInvitations.map((invitation) => _buildInvitationCard(
@@ -460,11 +547,28 @@ class _BindingScreenState extends State<BindingScreen> {
               )),
           // 加载更多按钮
           if (_allSentInvitations.length > 3) ...[
-            const SizedBox(height: 8),
-            TextButton.icon(
-              onPressed: _toggleShowMoreSent,
-              icon: Icon(_showMoreSent ? Icons.expand_less : Icons.expand_more),
-              label: Text(_showMoreSent ? '收起' : '加载更多'),
+            const SizedBox(height: 12),
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.grey[50],
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.grey[200]!, width: 1),
+              ),
+              child: TextButton.icon(
+                onPressed: _toggleShowMoreSent,
+                icon: Icon(
+                  _showMoreSent ? Icons.expand_less : Icons.expand_more,
+                  color: Colors.grey[600],
+                ),
+                label: Text(
+                  _showMoreSent ? '收起' : '加载更多',
+                  style: TextStyle(color: Colors.grey[600]),
+                ),
+                style: TextButton.styleFrom(
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                ),
+              ),
             ),
           ],
           const SizedBox(height: 16),
@@ -578,8 +682,21 @@ class _BindingScreenState extends State<BindingScreen> {
 
   Widget _buildInvitationCard(BindingInvitation invitation,
       {required bool isPending}) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey[200]!, width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.grey.withOpacity(0.1),
+            spreadRadius: 1,
+            blurRadius: 3,
+            offset: const Offset(0, 1),
+          ),
+        ],
+      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -587,45 +704,59 @@ class _BindingScreenState extends State<BindingScreen> {
           children: [
             Row(
               children: [
-                Icon(
-                  isPending ? Icons.person_add : Icons.person,
-                  color: isPending ? Colors.orange : Colors.blue,
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: isPending ? Colors.orange[100] : Colors.blue[100],
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    isPending ? Icons.person_add : Icons.person,
+                    color: isPending ? Colors.orange[700] : Colors.blue[700],
+                    size: 20,
+                  ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 12),
                 Expanded(
-                  child: Text(
-                    isPending
-                        ? '来自 ${invitation.inviterDisplayName} 的邀请'
-                        : '发送给 ${invitation.inviteeEmail}',
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isPending
+                            ? '来自 ${invitation.inviterDisplayName} 的邀请'
+                            : '发送给 ${invitation.inviteeEmail}',
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: Colors.black87,
+                            ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '邀请时间: ${_formatDate(invitation.createdAt)}',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: Colors.grey[600],
+                            ),
+                      ),
+                    ],
                   ),
                 ),
                 Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(
                     color: _getStatusColor(invitation.status),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(16),
                   ),
                   child: Text(
                     _getStatusText(invitation.status),
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 12,
-                      fontWeight: FontWeight.w500,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
               ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '邀请时间: ${_formatDate(invitation.createdAt)}',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Colors.grey[600],
-                  ),
             ),
             if (invitation.isExpired)
               Text(

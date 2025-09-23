@@ -131,7 +131,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         // 使用 DatabaseService 清除数据
         final entries = await _diaryService.getAllEntriesSorted();
         for (final entry in entries) {
-          await _diaryService.deleteEntry(entry.id);
+          await _diaryService.deleteEntry(entry);
         }
 
         if (mounted) {

@@ -2,12 +2,9 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../models/diary_entry.dart';
-import '../models/user_binding.dart';
-import 'binding_service.dart';
 
 class DiaryService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final BindingService _bindingService = BindingService();
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
   static const String _personalDiaryEntriesCollection =
@@ -19,25 +16,6 @@ class DiaryService {
   static final DiaryService _instance = DiaryService._internal();
   factory DiaryService() => _instance;
   DiaryService._internal();
-
-  /// Helper: comments collection ref under a specific entry
-  CollectionReference<Map<String, dynamic>> _personalDiaryEntriesCol(
-    String userId,
-  ) {
-    return _firestore
-        .collection(_usersCollection)
-        .doc(userId)
-        .collection(_personalDiaryEntriesCollection);
-  }
-
-  CollectionReference<Map<String, dynamic>> _sharedDiaryEntriesCol(
-    String diaryEntryId,
-  ) {
-    return _firestore
-        .collection(_sharedDiaryEntriesCollection)
-        .doc(diaryEntryId)
-        .collection(_sharedDiaryEntriesCollection);
-  }
 
   // 获取当前用户的显示名称
   Future<String> getCurrentUserDisplayName() async {
@@ -70,10 +48,8 @@ class DiaryService {
         throw Exception('User not authenticated');
       }
 
-      // Check if user has an active binding
-      final binding = await _bindingService.getActiveBinding(currentUserId);
-      if (binding != null && binding.isActive && binding.userId2 != null) {
-        // Store in shared collection for bound users
+      if (entry.isShared) {
+        // Store in shared collection
         await _firestore
             .collection(_sharedDiaryEntriesCollection)
             .doc(entry.id)
@@ -100,11 +76,8 @@ class DiaryService {
         throw Exception('User not authenticated');
       }
 
-      // Check if user has an active binding
-      final binding = await _bindingService.getActiveBinding(currentUserId);
-
       DocumentReference docRef;
-      if (binding != null && binding.isActive && binding.userId2 != null) {
+      if (updatedEntry.isShared) {
         // Update in shared collection
         docRef = _firestore
             .collection(_sharedDiaryEntriesCollection)
@@ -131,27 +104,25 @@ class DiaryService {
   }
 
   // Delete a diary entry
-  Future<void> deleteEntry(final String id) async {
+  Future<void> deleteEntry(final DiaryEntry entry) async {
     try {
       final currentUserId = _auth.currentUser?.uid;
       if (currentUserId == null) {
         throw Exception('User not authenticated');
       }
 
-      // Check if user has an active binding
-      final binding = await _bindingService.getActiveBinding(currentUserId);
-
       DocumentReference docRef;
-      if (binding != null && binding.isActive && binding.userId2 != null) {
+      if (entry.isShared) {
         // Delete from shared collection
-        docRef = _firestore.collection(_sharedDiaryEntriesCollection).doc(id);
+        docRef =
+            _firestore.collection(_sharedDiaryEntriesCollection).doc(entry.id);
       } else {
         // Delete from user's personal collection
         docRef = _firestore
             .collection(_usersCollection)
             .doc(currentUserId)
             .collection(_personalDiaryEntriesCollection)
-            .doc(id);
+            .doc(entry.id);
       }
 
       final docSnapshot = await docRef.get();
@@ -187,19 +158,14 @@ class DiaryService {
       allEntries.addAll(personalQuerySnapshot.docs
           .map((final doc) => DiaryEntry.fromFirestoreMap(doc.data())));
 
-      // Check if user has an active binding
-      final binding = await _bindingService.getActiveBinding(currentUserId);
+      // Get shared entries
+      final sharedQuerySnapshot = await _firestore
+          .collection(_sharedDiaryEntriesCollection)
+          .orderBy('date', descending: true)
+          .get();
 
-      if (binding != null && binding.isActive && binding.userId2 != null) {
-        // Get shared entries
-        final sharedQuerySnapshot = await _firestore
-            .collection(_sharedDiaryEntriesCollection)
-            .orderBy('date', descending: true)
-            .get();
-
-        allEntries.addAll(sharedQuerySnapshot.docs
-            .map((final doc) => DiaryEntry.fromFirestoreMap(doc.data())));
-      }
+      allEntries.addAll(sharedQuerySnapshot.docs
+          .map((final doc) => DiaryEntry.fromFirestoreMap(doc.data())));
 
       // Sort all entries by date (newest first)
       allEntries.sort((a, b) => b.date.compareTo(a.date));
@@ -227,7 +193,6 @@ class DiaryService {
 
     StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? personalSub;
     StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? sharedSub;
-    StreamSubscription<UserBinding?>? bindingSub;
 
     // 1) 订阅个人 entries
     personalSub = _firestore
@@ -242,30 +207,20 @@ class DiaryService {
       emit();
     }, onError: controller.addError);
 
-    // 2) 订阅绑定状态，根据绑定状态动态开/关共享 entries 订阅
-    bindingSub =
-        _bindingService.watchActiveBinding(currentUserId).listen((binding) {
-      sharedSub?.cancel();
-      latestShared = const [];
-      emit(); // 未绑定时立刻反映只显示个人 entries
-      final hasBinding =
-          binding != null && binding.isActive && binding.userId2 != null;
-      if (!hasBinding) return;
-      sharedSub = _firestore
-          .collection(_sharedDiaryEntriesCollection)
-          .orderBy('date', descending: true)
-          .snapshots()
-          .listen((qs) {
-        latestShared =
-            qs.docs.map((d) => DiaryEntry.fromFirestoreMap(d.data())).toList();
-        emit();
-      }, onError: controller.addError);
-    });
+    // 2) 订阅共享 entries
+    sharedSub = _firestore
+        .collection(_sharedDiaryEntriesCollection)
+        .orderBy('date', descending: true)
+        .snapshots()
+        .listen((qs) {
+      latestShared =
+          qs.docs.map((d) => DiaryEntry.fromFirestoreMap(d.data())).toList();
+      emit();
+    }, onError: controller.addError);
 
     controller.onCancel = () async {
       await personalSub?.cancel();
       await sharedSub?.cancel();
-      await bindingSub?.cancel();
     };
 
     return controller.stream;

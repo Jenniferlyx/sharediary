@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../models/comment.dart';
-import 'binding_service.dart';
 
 class CommentService {
   static final CommentService _instance = CommentService._internal();
@@ -10,7 +9,6 @@ class CommentService {
   CommentService._internal();
 
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final BindingService _bindingService = BindingService();
   final FirebaseAuth _auth = FirebaseAuth.instance;
   static const String _personalDiaryEntriesCollectionName =
       'personal_diary_entries';
@@ -65,6 +63,7 @@ class CommentService {
     required final String diaryEntryId,
     required final String authorId,
     required final String content,
+    required final bool isShared,
   }) async {
     try {
       final currentUserId = _auth.currentUser?.uid;
@@ -75,10 +74,8 @@ class CommentService {
       // 获取当前用户的显示名称
       final authorDisplayName = await _getCurrentUserDisplayName();
 
-      // Check if user has an active binding
-      final binding = await _bindingService.getActiveBinding(currentUserId);
       DocumentReference ref;
-      if (binding != null && binding.isActive && binding.userId2 != null) {
+      if (isShared) {
         ref = _sharedCommentsCol(diaryEntryId).doc();
       } else {
         ref = _personalCommentsCol(diaryEntryId).doc();
@@ -116,18 +113,14 @@ class CommentService {
         return Comment.fromFirestoreMap(doc.data());
       }));
 
-      // Check if user has an active binding
-      final binding = await _bindingService.getActiveBinding(currentUserId);
-      if (binding != null && binding.isActive && binding.userId2 != null) {
-        // Get shared comments
-        final sharedQs = await _sharedCommentsCol(diaryEntryId)
-            .orderBy('date', descending: false)
-            .get();
+      // Get shared comments
+      final sharedQs = await _sharedCommentsCol(diaryEntryId)
+          .orderBy('date', descending: false)
+          .get();
 
-        allComments.addAll(sharedQs.docs.map((final doc) {
-          return Comment.fromFirestoreMap(doc.data());
-        }));
-      }
+      allComments.addAll(sharedQs.docs.map((final doc) {
+        return Comment.fromFirestoreMap(doc.data());
+      }));
 
       // Sort all comments by date (oldest first)
       allComments.sort((a, b) => a.date.compareTo(b.date));

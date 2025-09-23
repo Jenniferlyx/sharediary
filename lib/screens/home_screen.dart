@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import '../models/diary_entry.dart';
 import '../models/comment.dart';
 import '../services/diary_service.dart';
@@ -15,28 +14,58 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   final DiaryService _diaryService = DiaryService();
   final CommentService _commentService = CommentService();
 
   DateTime? _selectedDate;
+  int _selectedTabIndex = 0; // 0: All, 1: Personal, 2: Shared
 
   // ✅ 固定 entries 的流，避免在 build 里 new stream
   late final Stream<List<DiaryEntry>> _entriesStream;
+  late TabController _tabController;
 
   @override
   void initState() {
     super.initState();
     _entriesStream = _diaryService.watchUserEntries();
+    _tabController = TabController(length: 3, vsync: this);
+    _tabController.addListener(() {
+      setState(() {
+        _selectedTabIndex = _tabController.index;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
   }
 
   List<DiaryEntry> _filteredEntries(List<DiaryEntry> entries) {
-    if (_selectedDate == null) return entries;
-    return entries.where((entry) {
-      return entry.date.year == _selectedDate!.year &&
-          entry.date.month == _selectedDate!.month &&
-          entry.date.day == _selectedDate!.day;
-    }).toList();
+    List<DiaryEntry> filteredEntries = entries;
+
+    // Filter by tab selection
+    if (_selectedTabIndex == 1) {
+      // Personal only
+      filteredEntries = entries.where((entry) => !entry.isShared).toList();
+    } else if (_selectedTabIndex == 2) {
+      // Shared only
+      filteredEntries = entries.where((entry) => entry.isShared).toList();
+    }
+    // _selectedTabIndex == 0 means "All", so no filtering needed
+
+    // Filter by date if selected
+    if (_selectedDate != null) {
+      filteredEntries = filteredEntries.where((entry) {
+        return entry.date.year == _selectedDate!.year &&
+            entry.date.month == _selectedDate!.month &&
+            entry.date.day == _selectedDate!.day;
+      }).toList();
+    }
+
+    return filteredEntries;
   }
 
   Future<void> _selectDate() async {
@@ -71,6 +100,29 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       body: Column(
         children: [
+          // 标签页
+          Container(
+            color: Colors.white,
+            child: TabBar(
+              controller: _tabController,
+              indicator: BoxDecoration(
+                color: Colors.grey[800],
+                borderRadius: BorderRadius.circular(20),
+              ),
+              indicatorSize: TabBarIndicatorSize.tab,
+              labelColor: Colors.white,
+              unselectedLabelColor: Colors.grey[600],
+              labelStyle: const TextStyle(fontWeight: FontWeight.w600),
+              unselectedLabelStyle:
+                  const TextStyle(fontWeight: FontWeight.normal),
+              tabs: const [
+                Tab(text: 'All'),
+                Tab(text: 'Personal'),
+                Tab(text: 'Shared'),
+              ],
+            ),
+          ),
+
           // 日期筛选
           Padding(
             padding: const EdgeInsets.all(16),
@@ -79,8 +131,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 padding: const EdgeInsets.all(16),
                 child: Row(
                   children: [
-                    Icon(Icons.calendar_today,
-                        color: Theme.of(context).primaryColor),
+                    Icon(Icons.calendar_today, color: Colors.grey[600]),
                     const SizedBox(width: 12),
                     Expanded(
                       child: GestureDetector(
@@ -180,21 +231,36 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildEmptyState() {
+    String message;
+    IconData icon;
+
+    if (_selectedDate != null) {
+      message = 'No entries found for this date';
+      icon = Icons.calendar_today;
+    } else {
+      switch (_selectedTabIndex) {
+        case 1:
+          message = 'No personal diary entries yet';
+          icon = Icons.person_outline;
+          break;
+        case 2:
+          message = 'No shared diary entries yet';
+          icon = Icons.share_outlined;
+          break;
+        default:
+          message = 'No diary entries yet';
+          icon = Icons.book_outlined;
+      }
+    }
+
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-              _selectedDate != null
-                  ? Icons.calendar_today
-                  : Icons.book_outlined,
-              size: 80,
-              color: Colors.grey[400]),
+          Icon(icon, size: 80, color: Colors.grey[400]),
           const SizedBox(height: 16),
           Text(
-            _selectedDate != null
-                ? 'No entries found for this date'
-                : 'No diary entries yet',
+            message,
             style: Theme.of(context)
                 .textTheme
                 .headlineSmall

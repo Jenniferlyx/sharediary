@@ -59,7 +59,7 @@ class _ViewDiaryScreenState extends State<ViewDiaryScreen>
       });
 
       try {
-        await _diaryService.deleteEntry(widget.entry.id);
+        await _diaryService.deleteEntry(_currentEntry ?? widget.entry);
         if (mounted) {
           Navigator.pop(context, true);
           ScaffoldMessenger.of(context).showSnackBar(
@@ -220,6 +220,7 @@ class _ViewDiaryScreenState extends State<ViewDiaryScreen>
         diaryEntryId: widget.entry.id,
         authorId: _currentUserId!,
         content: _commentController.text.trim(),
+        isShared: (_currentEntry ?? widget.entry).isShared,
       );
 
       _commentController.clear();
@@ -318,13 +319,14 @@ class _ViewDiaryScreenState extends State<ViewDiaryScreen>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Header Card
+            // Diary Entry Card (Title + Metadata + Content)
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // Title and Mood
                     Row(
                       children: [
                         if ((_currentEntry ?? widget.entry).title != null) ...[
@@ -361,8 +363,10 @@ class _ViewDiaryScreenState extends State<ViewDiaryScreen>
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
-                    // 作者名称
+
+                    const SizedBox(height: 16),
+
+                    // Author
                     Row(
                       children: [
                         Icon(Icons.person, size: 16, color: Colors.grey[600]),
@@ -377,7 +381,10 @@ class _ViewDiaryScreenState extends State<ViewDiaryScreen>
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
+
+                    const SizedBox(height: 12),
+
+                    // Date and Time
                     Row(
                       children: [
                         Icon(
@@ -386,19 +393,20 @@ class _ViewDiaryScreenState extends State<ViewDiaryScreen>
                           color: Colors.grey[600],
                         ),
                         const SizedBox(width: 8),
-                        Text(
-                          DateFormat('EEEE, MMMM dd, yyyy')
-                              .format((_currentEntry ?? widget.entry).date),
-                          style:
-                              Theme.of(context).textTheme.titleMedium?.copyWith(
-                                    color: Colors.grey[700],
-                                  ),
+                        Flexible(
+                          child: Text(
+                            DateFormat('EEEE, MMMM dd, yyyy')
+                                .format((_currentEntry ?? widget.entry).date),
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(
+                                  color: Colors.grey[700],
+                                ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
+                        const SizedBox(width: 12),
                         Icon(
                           Icons.access_time,
                           size: 20,
@@ -406,7 +414,8 @@ class _ViewDiaryScreenState extends State<ViewDiaryScreen>
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          'Created at ${DateFormat('HH:mm').format((_currentEntry ?? widget.entry).date)}',
+                          DateFormat('HH:mm')
+                              .format((_currentEntry ?? widget.entry).date),
                           style:
                               Theme.of(context).textTheme.bodyMedium?.copyWith(
                                     color: Colors.grey[600],
@@ -414,26 +423,18 @@ class _ViewDiaryScreenState extends State<ViewDiaryScreen>
                         ),
                       ],
                     ),
+
+                    const SizedBox(height: 20),
+
+                    // Content
+                    Text(
+                      (_currentEntry ?? widget.entry).content,
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                            height: 1.6,
+                            color: Colors.grey[800],
+                          ),
+                    ),
                   ],
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 24),
-
-            // Content Section
-            SizedBox(
-              width: double.infinity,
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(
-                    (_currentEntry ?? widget.entry).content,
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                          height: 1.6,
-                          color: Colors.grey[800],
-                        ),
-                  ),
                 ),
               ),
             ),

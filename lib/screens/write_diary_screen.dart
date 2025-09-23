@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/diary_entry.dart';
 import '../services/diary_service.dart';
 
@@ -32,6 +31,7 @@ class _WriteDiaryScreenState extends State<WriteDiaryScreen> {
   DateTime _selectedDate = DateTime.now();
   String _selectedMood = 'Happy';
   bool _isSaving = false;
+  bool _isShared = false; // 是否存储在共享组
 
   final List<String> _moods = [
     'Happy',
@@ -51,6 +51,7 @@ class _WriteDiaryScreenState extends State<WriteDiaryScreen> {
       _contentController.text = widget.entryToEdit!.content;
       _selectedDate = widget.entryToEdit!.date;
       _selectedMood = widget.entryToEdit!.mood;
+      _isShared = widget.entryToEdit!.isShared;
     }
   }
 
@@ -72,6 +73,26 @@ class _WriteDiaryScreenState extends State<WriteDiaryScreen> {
       setState(() {
         _selectedDate = picked;
       });
+    }
+  }
+
+  // 获取心情对应的颜色
+  Color _getMoodColor(String mood) {
+    switch (mood.toLowerCase()) {
+      case 'happy':
+        return Colors.green;
+      case 'sad':
+        return Colors.blue;
+      case 'angry':
+        return Colors.red;
+      case 'excited':
+        return Colors.orange;
+      case 'anxious':
+        return Colors.purple;
+      case 'grateful':
+        return Colors.indigo;
+      default:
+        return Colors.grey;
     }
   }
 
@@ -111,6 +132,7 @@ class _WriteDiaryScreenState extends State<WriteDiaryScreen> {
           content: _contentController.text.trim(),
           mood: _selectedMood,
           authorDisplayName: authorDisplayName,
+          isShared: _isShared,
         );
 
         await _diaryService.updateEntry(updatedEntry);
@@ -140,6 +162,7 @@ class _WriteDiaryScreenState extends State<WriteDiaryScreen> {
           mood: _selectedMood,
           authorId: userId,
           authorDisplayName: authorDisplayName,
+          isShared: _isShared,
         );
 
         await _diaryService.addEntry(entry);
@@ -258,7 +281,7 @@ class _WriteDiaryScreenState extends State<WriteDiaryScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'How are you feeling?',
+                      'Mood',
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 12),
@@ -267,6 +290,7 @@ class _WriteDiaryScreenState extends State<WriteDiaryScreen> {
                       runSpacing: 8,
                       children: _moods.map((mood) {
                         final isSelected = mood == _selectedMood;
+                        final moodColor = _getMoodColor(mood);
                         return ChoiceChip(
                           label: Text(mood),
                           selected: isSelected,
@@ -277,12 +301,76 @@ class _WriteDiaryScreenState extends State<WriteDiaryScreen> {
                               });
                             }
                           },
-                          selectedColor: Theme.of(context).primaryColor,
+                          selectedColor: moodColor.withOpacity(0.2),
+                          backgroundColor: moodColor.withOpacity(0.1),
+                          side: BorderSide(
+                            color: isSelected
+                                ? moodColor
+                                : moodColor.withOpacity(0.3),
+                            width: isSelected ? 2 : 1,
+                          ),
                           labelStyle: TextStyle(
-                            color: isSelected ? Colors.white : null,
+                            color: isSelected
+                                ? moodColor
+                                : moodColor.withOpacity(0.8),
+                            fontWeight: isSelected
+                                ? FontWeight.w600
+                                : FontWeight.normal,
                           ),
                         );
                       }).toList(),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 16),
+
+            // Storage Location Selection
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Storage Location',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: RadioListTile<bool>(
+                            title: const Text('Personal'),
+                            subtitle: const Text('Only you can see this entry'),
+                            value: false,
+                            groupValue: _isShared,
+                            onChanged: (value) {
+                              setState(() {
+                                _isShared = value!;
+                              });
+                            },
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                        ),
+                        Expanded(
+                          child: RadioListTile<bool>(
+                            title: const Text('Shared'),
+                            subtitle:
+                                const Text('Visible to your bound partner'),
+                            value: true,
+                            groupValue: _isShared,
+                            onChanged: (value) {
+                              setState(() {
+                                _isShared = value!;
+                              });
+                            },
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
