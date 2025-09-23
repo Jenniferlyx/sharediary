@@ -37,6 +37,29 @@ class CommentService {
         .collection(_commentsCollectionName);
   }
 
+  // 获取当前用户的显示名称
+  Future<String> _getCurrentUserDisplayName() async {
+    final user = _auth.currentUser;
+    if (user == null) return 'User';
+
+    // 首先尝试从 Firestore 获取显示名称
+    try {
+      final userDoc = await _firestore.collection('users').doc(user.uid).get();
+      if (userDoc.exists) {
+        final userData = userDoc.data()!;
+        return userData['displayName'] ??
+            user.displayName ??
+            user.email?.split('@').first ??
+            'Unknown';
+      }
+    } catch (e) {
+      print('Error getting user display name from Firestore: $e');
+    }
+
+    // 降级到 Firebase Auth 的显示名称
+    return user.displayName ?? user.email?.split('@').first ?? 'User';
+  }
+
   // 添加评论
   Future<void> addComment({
     required final String diaryEntryId,
@@ -48,6 +71,9 @@ class CommentService {
       if (currentUserId == null) {
         throw Exception('User not authenticated');
       }
+
+      // 获取当前用户的显示名称
+      final authorDisplayName = await _getCurrentUserDisplayName();
 
       // Check if user has an active binding
       final binding = await _bindingService.getActiveBinding(currentUserId);
@@ -63,6 +89,7 @@ class CommentService {
         'content': content.trim(),
         'date': DateTime.now(),
         'authorId': authorId,
+        'authorDisplayName': authorDisplayName,
         'entryId': diaryEntryId, // 添加 entryId 字段用于 collectionGroup 查询
       });
     } catch (e) {
@@ -121,14 +148,16 @@ class CommentService {
         .orderBy('date', descending: true)
         .limit(limit)
         .snapshots()
-        .map((qs) => qs.docs.map((d) => Comment.fromFirestoreMap(d.data())).toList());
+        .map((qs) =>
+            qs.docs.map((d) => Comment.fromFirestoreMap(d.data())).toList());
 
     // 共享库：shared_diary_entries/{entryId}/comments
     final shared = _sharedCommentsCol(diaryEntryId)
         .orderBy('date', descending: true)
         .limit(limit)
         .snapshots()
-        .map((qs) => qs.docs.map((d) => Comment.fromFirestoreMap(d.data())).toList());
+        .map((qs) =>
+            qs.docs.map((d) => Comment.fromFirestoreMap(d.data())).toList());
 
     // 合并两个流：任何一侧变化都重新出结果（取总的最新 limit 条）
     final controller = StreamController<List<Comment>>();
@@ -142,10 +171,14 @@ class CommentService {
       controller.add(merged.take(limit).toList());
     }
 
-    sub1 = personal.listen((list) { latestPersonal = list; emit(); },
-        onError: controller.addError);
-    sub2 = shared.listen((list) { latestShared = list; emit(); },
-        onError: controller.addError);
+    sub1 = personal.listen((list) {
+      latestPersonal = list;
+      emit();
+    }, onError: controller.addError);
+    sub2 = shared.listen((list) {
+      latestShared = list;
+      emit();
+    }, onError: controller.addError);
 
     controller.onCancel = () async {
       await sub1?.cancel();

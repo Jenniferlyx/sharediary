@@ -7,6 +7,7 @@ class DiaryEntry {
   final String content;
   final String mood;
   final String authorId;
+  final String authorDisplayName;
   final bool isShared;
   final String? bindingId;
 
@@ -17,6 +18,7 @@ class DiaryEntry {
     required this.content,
     required this.mood,
     required this.authorId,
+    required this.authorDisplayName,
     this.isShared = false,
     this.bindingId,
   });
@@ -30,6 +32,7 @@ class DiaryEntry {
       'mood': mood,
       'date': Timestamp.fromDate(date),
       'authorId': authorId,
+      'authorDisplayName': authorDisplayName,
       'isShared': isShared,
       'bindingId': bindingId,
     };
@@ -43,6 +46,7 @@ class DiaryEntry {
       mood: map['mood'],
       date: (map['date'] as Timestamp).toDate(),
       authorId: map['authorId'] ?? '',
+      authorDisplayName: map['authorDisplayName'] as String? ?? 'User',
       isShared: map['isShared'] ?? false,
       bindingId: map['bindingId'],
     );
@@ -55,6 +59,7 @@ class DiaryEntry {
     String? content,
     String? mood,
     String? authorId,
+    String? authorDisplayName,
     bool? isShared,
     String? bindingId,
   }) {
@@ -65,6 +70,7 @@ class DiaryEntry {
       content: content ?? this.content,
       mood: mood ?? this.mood,
       authorId: authorId ?? this.authorId,
+      authorDisplayName: authorDisplayName ?? this.authorDisplayName,
       isShared: isShared ?? this.isShared,
       bindingId: bindingId ?? this.bindingId,
     );

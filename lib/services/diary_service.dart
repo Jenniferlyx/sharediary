@@ -39,6 +39,29 @@ class DiaryService {
         .collection(_sharedDiaryEntriesCollection);
   }
 
+  // 获取当前用户的显示名称
+  Future<String> getCurrentUserDisplayName() async {
+    final user = _auth.currentUser;
+    if (user == null) return 'User';
+
+    // 首先尝试从 Firestore 获取显示名称
+    try {
+      final userDoc = await _firestore.collection('users').doc(user.uid).get();
+      if (userDoc.exists) {
+        final userData = userDoc.data()!;
+        return userData['displayName'] ??
+            user.displayName ??
+            user.email?.split('@').first ??
+            'User';
+      }
+    } catch (e) {
+      print('Error getting user display name from Firestore: $e');
+    }
+
+    // 降级到 Firebase Auth 的显示名称
+    return user.displayName ?? user.email?.split('@').first ?? 'User';
+  }
+
   // Add a new diary entry
   Future<void> addEntry(final DiaryEntry entry) async {
     try {

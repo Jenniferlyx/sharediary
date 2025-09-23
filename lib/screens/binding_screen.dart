@@ -33,6 +33,10 @@ class _BindingScreenState extends State<BindingScreen> {
   // 邮箱邀请相关
   List<BindingInvitation> _pendingInvitations = [];
   List<BindingInvitation> _sentInvitations = [];
+  List<BindingInvitation> _allPendingInvitations = [];
+  List<BindingInvitation> _allSentInvitations = [];
+  bool _showMorePending = false;
+  bool _showMoreSent = false;
 
   @override
   void initState() {
@@ -125,11 +129,11 @@ class _BindingScreenState extends State<BindingScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // 邀请部分
-                  _buildInvitationsSection(),
-
                   // 绑定状态
                   if (_isBound) _buildBoundState() else _buildUnboundState(),
+
+                  // 邀请部分（历史记录）
+                  _buildInvitationsSection(),
                 ],
               ),
             ),
@@ -228,6 +232,24 @@ class _BindingScreenState extends State<BindingScreen> {
     return _sentInvitations.any((invitation) => invitation.status == 'pending');
   }
 
+  void _toggleShowMorePending() {
+    setState(() {
+      _showMorePending = !_showMorePending;
+      _pendingInvitations = _showMorePending
+          ? _allPendingInvitations
+          : _allPendingInvitations.take(3).toList();
+    });
+  }
+
+  void _toggleShowMoreSent() {
+    setState(() {
+      _showMoreSent = !_showMoreSent;
+      _sentInvitations = _showMoreSent
+          ? _allSentInvitations
+          : _allSentInvitations.take(3).toList();
+    });
+  }
+
   Future<void> _loadInvitations() async {
     final currentUser = FirebaseAuth.instance.currentUser;
     if (currentUser?.email == null) return;
@@ -243,8 +265,12 @@ class _BindingScreenState extends State<BindingScreen> {
 
       if (mounted) {
         setState(() {
-          _pendingInvitations = pendingInvitations;
-          _sentInvitations = sentInvitations;
+          // 保存所有邀请
+          _allPendingInvitations = pendingInvitations;
+          _allSentInvitations = sentInvitations;
+          // 只显示最近3个邀请
+          _pendingInvitations = pendingInvitations.take(3).toList();
+          _sentInvitations = sentInvitations.take(3).toList();
         });
       }
 
@@ -255,7 +281,11 @@ class _BindingScreenState extends State<BindingScreen> {
           .listen((invitations) {
         if (mounted) {
           setState(() {
-            _pendingInvitations = invitations;
+            // 保存所有邀请
+            _allPendingInvitations = invitations;
+            // 根据显示状态决定显示数量
+            _pendingInvitations =
+                _showMorePending ? invitations : invitations.take(3).toList();
           });
         }
       });
@@ -266,7 +296,11 @@ class _BindingScreenState extends State<BindingScreen> {
           .listen((invitations) {
         if (mounted) {
           setState(() {
-            _sentInvitations = invitations;
+            // 保存所有邀请
+            _allSentInvitations = invitations;
+            // 根据显示状态决定显示数量
+            _sentInvitations =
+                _showMoreSent ? invitations : invitations.take(3).toList();
           });
         }
       });
@@ -386,9 +420,9 @@ class _BindingScreenState extends State<BindingScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // 待处理邀请
-        if (_pendingInvitations.isNotEmpty) ...[
+        if (_allPendingInvitations.isNotEmpty) ...[
           Text(
-            '待处理邀请',
+            _showMorePending ? '待处理邀请' : '待处理邀请',
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -398,11 +432,21 @@ class _BindingScreenState extends State<BindingScreen> {
                 invitation,
                 isPending: true,
               )),
+          // 加载更多按钮
+          if (_allPendingInvitations.length > 3) ...[
+            const SizedBox(height: 8),
+            TextButton.icon(
+              onPressed: _toggleShowMorePending,
+              icon: Icon(
+                  _showMorePending ? Icons.expand_less : Icons.expand_more),
+              label: Text(_showMorePending ? '收起' : '加载更多'),
+            ),
+          ],
           const SizedBox(height: 16),
         ],
 
         // 已发送邀请
-        if (_sentInvitations.isNotEmpty) ...[
+        if (_allSentInvitations.isNotEmpty) ...[
           Text(
             '已发送邀请',
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -414,6 +458,15 @@ class _BindingScreenState extends State<BindingScreen> {
                 invitation,
                 isPending: false,
               )),
+          // 加载更多按钮
+          if (_allSentInvitations.length > 3) ...[
+            const SizedBox(height: 8),
+            TextButton.icon(
+              onPressed: _toggleShowMoreSent,
+              icon: Icon(_showMoreSent ? Icons.expand_less : Icons.expand_more),
+              label: Text(_showMoreSent ? '收起' : '加载更多'),
+            ),
+          ],
           const SizedBox(height: 16),
         ],
 

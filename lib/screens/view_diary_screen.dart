@@ -361,6 +361,22 @@ class _ViewDiaryScreenState extends State<ViewDiaryScreen>
                         ),
                       ],
                     ),
+                    const SizedBox(height: 12),
+                    // 作者名称
+                    Row(
+                      children: [
+                        Icon(Icons.person, size: 16, color: Colors.grey[600]),
+                        const SizedBox(width: 6),
+                        Text(
+                          (_currentEntry ?? widget.entry).authorDisplayName,
+                          style:
+                              Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                    color: Colors.grey[600],
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 16),
                     Row(
                       children: [
@@ -607,7 +623,9 @@ class _ViewDiaryScreenState extends State<ViewDiaryScreen>
                       ? Theme.of(context).primaryColor
                       : Colors.grey[400],
                   child: Text(
-                    isOwnComment ? 'You' : 'U',
+                    comment.authorDisplayName.isNotEmpty
+                        ? comment.authorDisplayName[0].toUpperCase()
+                        : 'U',
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 12,
@@ -621,7 +639,7 @@ class _ViewDiaryScreenState extends State<ViewDiaryScreen>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        isOwnComment ? 'You' : 'User',
+                        comment.authorDisplayName,
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                               fontWeight: FontWeight.w600,
                             ),

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../models/diary_entry.dart';
 import '../models/comment.dart';
 import '../services/diary_service.dart';
@@ -146,8 +147,10 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 8),
           Text(
             error.toString(),
-            style:
-                Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.grey[600]),
+            style: Theme.of(context)
+                .textTheme
+                .bodyMedium
+                ?.copyWith(color: Colors.grey[600]),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 16),
@@ -163,7 +166,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildEntriesListWithComments(List<DiaryEntry> entries) {
     return RefreshIndicator(
       // ✅ 下拉只做个动效，真实数据靠流推送
-      onRefresh: () async => Future<void>.delayed(const Duration(milliseconds: 300)),
+      onRefresh: () async =>
+          Future<void>.delayed(const Duration(milliseconds: 300)),
       child: ListView.builder(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         itemCount: entries.length,
@@ -180,19 +184,31 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(_selectedDate != null ? Icons.calendar_today : Icons.book_outlined,
-              size: 80, color: Colors.grey[400]),
+          Icon(
+              _selectedDate != null
+                  ? Icons.calendar_today
+                  : Icons.book_outlined,
+              size: 80,
+              color: Colors.grey[400]),
           const SizedBox(height: 16),
           Text(
-            _selectedDate != null ? 'No entries found for this date' : 'No diary entries yet',
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: Colors.grey[600]),
+            _selectedDate != null
+                ? 'No entries found for this date'
+                : 'No diary entries yet',
+            style: Theme.of(context)
+                .textTheme
+                .headlineSmall
+                ?.copyWith(color: Colors.grey[600]),
           ),
           const SizedBox(height: 8),
           Text(
             _selectedDate != null
                 ? 'Try selecting a different date or clear the filter'
                 : 'Tap the Write tab to create your first entry',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.grey[500]),
+            style: Theme.of(context)
+                .textTheme
+                .bodyMedium
+                ?.copyWith(color: Colors.grey[500]),
           ),
         ],
       ),
@@ -207,7 +223,8 @@ class _HomeScreenState extends State<HomeScreen> {
         onTap: () async {
           await Navigator.push(
             context,
-            MaterialPageRoute(builder: (context) => ViewDiaryScreen(entry: entry)),
+            MaterialPageRoute(
+                builder: (context) => ViewDiaryScreen(entry: entry)),
           );
           // ✅ 返回后无需刷新，流会自动推送
         },
@@ -233,7 +250,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(width: 12),
                   ],
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
                       color: _getMoodColor(entry.mood),
                       borderRadius: BorderRadius.circular(12),
@@ -241,15 +259,35 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Text(
                       entry.mood,
                       style: const TextStyle(
-                        color: Colors.white, fontSize: 12, fontWeight: FontWeight.w500),
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500),
                     ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              // 作者名称
+              Row(
+                children: [
+                  Icon(Icons.person, size: 14, color: Colors.grey[600]),
+                  const SizedBox(width: 4),
+                  Text(
+                    entry.authorDisplayName,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Colors.grey[600],
+                          fontWeight: FontWeight.w500,
+                        ),
                   ),
                 ],
               ),
               const SizedBox(height: 8),
               Text(
                 entry.content,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.grey[700]),
+                style: Theme.of(context)
+                    .textTheme
+                    .bodyMedium
+                    ?.copyWith(color: Colors.grey[700]),
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -260,14 +298,20 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(width: 4),
                   Text(
                     DateFormat('MMM dd, yyyy').format(entry.date),
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey[600]),
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodySmall
+                        ?.copyWith(color: Colors.grey[600]),
                   ),
                   const Spacer(),
                   Icon(Icons.access_time, size: 16, color: Colors.grey[600]),
                   const SizedBox(width: 4),
                   Text(
                     DateFormat('HH:mm').format(entry.date),
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey[600]),
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodySmall
+                        ?.copyWith(color: Colors.grey[600]),
                   ),
                 ],
               ),
@@ -282,7 +326,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   if (commentSnap.connectionState == ConnectionState.waiting) {
                     return const SizedBox.shrink(); // 首帧不显示 loading，避免列表抖动
                   }
-                  if (!commentSnap.hasData || (commentSnap.data ?? []).isEmpty) {
+                  if (!commentSnap.hasData ||
+                      (commentSnap.data ?? []).isEmpty) {
                     return const SizedBox.shrink();
                   }
                   final recentComments = commentSnap.data!; // 已按时间倒序且 limit=2
@@ -345,17 +390,32 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           CircleAvatar(
             radius: 10,
-            backgroundColor: Theme.of(context).primaryColor.withOpacity(0.7),
-            child: const Text('U',
-                style: TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.bold)),
+            backgroundColor: Colors.grey[400]!.withOpacity(0.7),
+            child: Text(comment.authorDisplayName[0].toUpperCase(),
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 8,
+                    fontWeight: FontWeight.bold)),
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(
-              comment.content,
-              style: Theme.of(context).textTheme.bodySmall,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  comment.authorDisplayName,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: Colors.grey[700],
+                      ),
+                ),
+                Text(
+                  comment.content,
+                  style: Theme.of(context).textTheme.bodySmall,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
             ),
           ),
           const SizedBox(width: 8),

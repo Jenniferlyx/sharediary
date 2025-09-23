@@ -2,7 +2,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../models/user_binding.dart';
 import '../models/binding_invitation.dart';
-import 'notification_service.dart';
 
 class BindingService {
   static final BindingService _instance = BindingService._internal();
@@ -10,7 +9,6 @@ class BindingService {
   BindingService._internal();
 
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final NotificationService _notificationService = NotificationService();
   static const String _collectionName = 'user_bindings';
   static const String _invitationsCollectionName = 'binding_invitations';
 
@@ -161,13 +159,6 @@ class BindingService {
         .doc(invitationId)
         .set(invitation.toFirestoreMap());
 
-    // 发送推送通知
-    await _notificationService.sendBindingInvitationNotification(
-      inviteeEmail: inviteeEmail,
-      inviterName: currentUser.displayName ?? '用户',
-      invitationId: invitationId,
-    );
-
     return invitation;
   }
 
@@ -253,12 +244,6 @@ class BindingService {
       'status': 'accepted',
       'bindingId': binding.id,
     });
-
-    // 发送接受通知
-    await _notificationService.sendBindingAcceptedNotification(
-      inviterEmail: invitation.inviterEmail,
-      accepterName: currentUser.displayName ?? '用户',
-    );
 
     return binding.copyWith(userId2: currentUser.uid);
   }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/diary_entry.dart';
 import '../services/diary_service.dart';
 
@@ -100,6 +101,8 @@ class _WriteDiaryScreenState extends State<WriteDiaryScreen> {
 
       if (widget.entryToEdit != null) {
         // 编辑模式：更新现有日记
+        final authorDisplayName =
+            await _diaryService.getCurrentUserDisplayName();
         final updatedEntry = widget.entryToEdit!.copyWith(
           date: _selectedDate,
           title: _titleController.text.trim().isEmpty
@@ -107,6 +110,7 @@ class _WriteDiaryScreenState extends State<WriteDiaryScreen> {
               : _titleController.text.trim(),
           content: _contentController.text.trim(),
           mood: _selectedMood,
+          authorDisplayName: authorDisplayName,
         );
 
         await _diaryService.updateEntry(updatedEntry);
@@ -124,6 +128,8 @@ class _WriteDiaryScreenState extends State<WriteDiaryScreen> {
         }
       } else {
         // 新建模式：创建新日记
+        final authorDisplayName =
+            await _diaryService.getCurrentUserDisplayName();
         final entry = DiaryEntry(
           id: DateTime.now().millisecondsSinceEpoch.toString(),
           date: _selectedDate,
@@ -133,6 +139,7 @@ class _WriteDiaryScreenState extends State<WriteDiaryScreen> {
           content: _contentController.text.trim(),
           mood: _selectedMood,
           authorId: userId,
+          authorDisplayName: authorDisplayName,
         );
 
         await _diaryService.addEntry(entry);
