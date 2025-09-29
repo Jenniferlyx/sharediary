@@ -74,4 +74,12 @@ class AuthService {
     Navigator.pushReplacement(context,
         MaterialPageRoute(builder: (BuildContext context) => LoginScreen()));
   }
+
+
+  // 获取当前用户的显示名称
+  Future<String> getCurrentUserDisplayName() async {
+    final user = _auth.currentUser;
+    if (user == null) return 'User';
+    return user.displayName ?? user.email?.split('@').first ?? 'User';
+  }
 }

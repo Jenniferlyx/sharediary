@@ -15,7 +15,6 @@ class Comment {
     required this.date,
   });
 
-  // Firestore specific methods
   Map<String, dynamic> toFirestoreMap() {
     return {
       'id': id,

@@ -66,4 +66,5 @@ class DefaultFirebaseOptions {
     storageBucket: 'shared-diary-flutter-app-4a42d.firebasestorage.app',
     iosBundleId: 'com.example.diaryApp',
   );
+
 }

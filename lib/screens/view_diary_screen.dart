@@ -29,7 +29,10 @@ class _ViewDiaryScreenState extends State<ViewDiaryScreen>
   bool _isLoadingComments = true;
   bool _isSubmittingComment = false;
   String? _currentUserId;
-  DiaryEntry? _currentEntry; // 存储当前显示的日记条目
+  DiaryEntry? _currentEntry; // 当前显示的日记
+  int _currentImageIndex = 0;
+
+  DiaryEntry get e => _currentEntry ?? widget.entry;
 
   Future<void> _deleteEntry() async {
     final confirmed = await showDialog<bool>(
@@ -54,30 +57,23 @@ class _ViewDiaryScreenState extends State<ViewDiaryScreen>
     );
 
     if (confirmed == true) {
-      setState(() {
-        _isDeleting = true;
-      });
-
+      setState(() => _isDeleting = true);
       try {
-        await _diaryService.deleteEntry(_currentEntry ?? widget.entry);
+        await _diaryService.deleteEntry(e);
         if (mounted) {
           Navigator.pop(context, true);
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Entry deleted successfully')),
           );
         }
-      } catch (e) {
+      } catch (err) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error deleting entry: $e')),
+            SnackBar(content: Text('Error deleting entry: $err')),
           );
         }
       } finally {
-        if (mounted) {
-          setState(() {
-            _isDeleting = false;
-          });
-        }
+        if (mounted) setState(() => _isDeleting = false);
       }
     }
   }
@@ -96,6 +92,8 @@ class _ViewDiaryScreenState extends State<ViewDiaryScreen>
         return Colors.purple;
       case 'grateful':
         return Colors.indigo;
+      case 'calm':
+        return Colors.teal;
       default:
         return Colors.grey;
     }
@@ -121,76 +119,52 @@ class _ViewDiaryScreenState extends State<ViewDiaryScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      // 当应用恢复时重新加载数据
       _refreshData();
     }
   }
 
-  // 重新加载所有数据
   Future<void> _refreshData() async {
     await _loadUpdatedEntry();
     await _loadComments();
   }
 
-  // 加载更新后的日记条目
   Future<void> _loadUpdatedEntry() async {
     try {
-      // 从数据库重新获取最新的日记条目
       final allEntries = await _diaryService.getAllEntriesSorted();
-      final updatedEntry = allEntries.firstWhere(
-        (entry) => entry.id == widget.entry.id,
+      final updated = allEntries.firstWhere(
+        (it) => it.id == widget.entry.id,
         orElse: () => widget.entry,
       );
-
-      if (mounted) {
-        setState(() {
-          _currentEntry = updatedEntry;
-        });
-      }
-    } catch (e) {
-      print('Error loading updated entry: $e');
+      if (mounted) setState(() => _currentEntry = updated);
+    } catch (err) {
+      // ignore/log
     }
   }
 
   Future<void> _loadCurrentUser() async {
-    final userId = FirebaseAuth.instance.currentUser?.uid;
     setState(() {
-      _currentUserId = userId;
+      _currentUserId = FirebaseAuth.instance.currentUser?.uid;
     });
   }
 
-  // Check if current user is the author of the entry
-  bool _isCurrentUserAuthor() {
-    return _currentUserId != null &&
-        (_currentEntry ?? widget.entry).authorId == _currentUserId;
-  }
+  bool _isCurrentUserAuthor() =>
+      _currentUserId != null && e.authorId == _currentUserId;
 
-  // Navigate to edit screen
   Future<void> _editEntry() async {
     final result = await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => WriteDiaryScreen(
-          entryToEdit: _currentEntry ?? widget.entry,
-          onEntrySaved: () {
-            // Refresh the current screen data
-            _loadUpdatedEntry();
-          },
+          entryToEdit: e,
+          onEntrySaved: _loadUpdatedEntry,
         ),
       ),
     );
-
-    // If entry was updated, refresh the current screen
-    if (result == true) {
-      await _loadUpdatedEntry();
-    }
+    if (result == true) await _loadUpdatedEntry();
   }
 
   Future<void> _loadComments() async {
-    setState(() {
-      _isLoadingComments = true;
-    });
-
+    setState(() => _isLoadingComments = true);
     try {
       final comments =
           await _commentService.getCommentsForEntry(widget.entry.id);
@@ -199,10 +173,8 @@ class _ViewDiaryScreenState extends State<ViewDiaryScreen>
         _commentCount = comments.length;
         _isLoadingComments = false;
       });
-    } catch (e) {
-      setState(() {
-        _isLoadingComments = false;
-      });
+    } catch (_) {
+      setState(() => _isLoadingComments = false);
     }
   }
 
@@ -210,37 +182,29 @@ class _ViewDiaryScreenState extends State<ViewDiaryScreen>
     if (_commentController.text.trim().isEmpty || _currentUserId == null) {
       return;
     }
-
-    setState(() {
-      _isSubmittingComment = true;
-    });
-
+    setState(() => _isSubmittingComment = true);
     try {
       await _commentService.addComment(
         diaryEntryId: widget.entry.id,
         authorId: _currentUserId!,
         content: _commentController.text.trim(),
-        isShared: (_currentEntry ?? widget.entry).isShared,
+        isShared: e.isShared,
       );
-
       _commentController.clear();
       await _loadComments();
-
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Comment added successfully')),
         );
       }
-    } catch (e) {
+    } catch (err) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error adding comment: $e')),
+          SnackBar(content: Text('Error adding comment: $err')),
         );
       }
     } finally {
-      setState(() {
-        _isSubmittingComment = false;
-      });
+      if (mounted) setState(() => _isSubmittingComment = false);
     }
   }
 
@@ -268,46 +232,107 @@ class _ViewDiaryScreenState extends State<ViewDiaryScreen>
       try {
         await _commentService.deleteComment(widget.entry.id, comment.id);
         await _loadComments();
-
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Comment deleted successfully')),
           );
         }
-      } catch (e) {
+      } catch (err) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error deleting comment: $e')),
+            SnackBar(content: Text('Error deleting comment: $err')),
           );
         }
       }
     }
   }
 
+  void _openGallery(List<String> urls, int startIndex) {
+    showDialog(
+      context: context,
+      barrierColor: Colors.black.withOpacity(0.9),
+      builder: (_) {
+        final controller = PageController(initialPage: startIndex);
+        int current = startIndex;
+        return StatefulBuilder(builder: (context, setS) {
+          return GestureDetector(
+            onTap: () => Navigator.pop(context),
+            child: Stack(
+              children: [
+                PageView.builder(
+                  controller: controller,
+                  itemCount: urls.length,
+                  onPageChanged: (i) => setS(() => current = i),
+                  itemBuilder: (_, i) {
+                    return InteractiveViewer(
+                      minScale: 0.8,
+                      maxScale: 4,
+                      child: Center(
+                        child: Image.network(
+                          urls[i],
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) => const Icon(
+                            Icons.error,
+                            color: Colors.white,
+                            size: 48,
+                          ),
+                          loadingBuilder: (_, child, evt) => evt == null
+                              ? child
+                              : const Center(
+                                  child: CircularProgressIndicator()),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                Positioned(
+                  bottom: 24,
+                  left: 0,
+                  right: 0,
+                  child: Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: Colors.black54,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        '${current + 1} / ${urls.length}',
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        });
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final urls = e.imageUrls; // list (could be empty)
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Diary Entry'),
         actions: [
-          // Edit button - only show if current user is the author
           if (_isCurrentUserAuthor()) ...[
             IconButton(
               onPressed: _editEntry,
               icon: const Icon(Icons.edit),
               tooltip: 'Edit Entry',
             ),
-          ],
-          // Delete button - only show if current user is the author
-          if (_isCurrentUserAuthor()) ...[
             IconButton(
               onPressed: _isDeleting ? null : _deleteEntry,
               icon: _isDeleting
                   ? const SizedBox(
                       width: 20,
                       height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
+                      child: CircularProgressIndicator(strokeWidth: 2))
                   : const Icon(Icons.delete),
               tooltip: 'Delete Entry',
             ),
@@ -319,20 +344,20 @@ class _ViewDiaryScreenState extends State<ViewDiaryScreen>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Diary Entry Card (Title + Metadata + Content)
+            // Entry card
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Title and Mood
+                    // Title + Mood
                     Row(
                       children: [
-                        if ((_currentEntry ?? widget.entry).title != null) ...[
+                        if ((e.title ?? '').trim().isNotEmpty) ...[
                           Expanded(
                             child: Text(
-                              (_currentEntry ?? widget.entry).title!,
+                              e.title!,
                               style: Theme.of(context)
                                   .textTheme
                                   .headlineSmall
@@ -345,25 +370,20 @@ class _ViewDiaryScreenState extends State<ViewDiaryScreen>
                         ],
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
+                              horizontal: 12, vertical: 6),
                           decoration: BoxDecoration(
-                            color: _getMoodColor(
-                                (_currentEntry ?? widget.entry).mood),
+                            color: _getMoodColor(e.mood),
                             borderRadius: BorderRadius.circular(16),
                           ),
                           child: Text(
-                            (_currentEntry ?? widget.entry).mood,
+                            e.mood,
                             style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w600,
-                            ),
+                                color: Colors.white,
+                                fontWeight: FontWeight.w600),
                           ),
                         ),
                       ],
                     ),
-
                     const SizedBox(height: 16),
 
                     // Author
@@ -372,7 +392,7 @@ class _ViewDiaryScreenState extends State<ViewDiaryScreen>
                         Icon(Icons.person, size: 16, color: Colors.grey[600]),
                         const SizedBox(width: 6),
                         Text(
-                          (_currentEntry ?? widget.entry).authorDisplayName,
+                          e.authorDisplayName ?? 'Unknown',
                           style:
                               Theme.of(context).textTheme.bodyMedium?.copyWith(
                                     color: Colors.grey[600],
@@ -381,54 +401,53 @@ class _ViewDiaryScreenState extends State<ViewDiaryScreen>
                         ),
                       ],
                     ),
-
                     const SizedBox(height: 12),
 
-                    // Date and Time
+                    // Date & Time
                     Row(
                       children: [
-                        Icon(
-                          Icons.calendar_today,
-                          size: 20,
-                          color: Colors.grey[600],
-                        ),
+                        Icon(Icons.calendar_today,
+                            size: 20, color: Colors.grey[600]),
                         const SizedBox(width: 8),
                         Flexible(
                           child: Text(
-                            DateFormat('EEEE, MMMM dd, yyyy')
-                                .format((_currentEntry ?? widget.entry).date),
+                            DateFormat('EEEE, MMMM dd, yyyy').format(e.date),
                             style: Theme.of(context)
                                 .textTheme
                                 .titleMedium
-                                ?.copyWith(
-                                  color: Colors.grey[700],
-                                ),
+                                ?.copyWith(color: Colors.grey[700]),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         const SizedBox(width: 12),
-                        Icon(
-                          Icons.access_time,
-                          size: 20,
-                          color: Colors.grey[600],
-                        ),
+                        Icon(Icons.access_time,
+                            size: 20, color: Colors.grey[600]),
                         const SizedBox(width: 8),
                         Text(
-                          DateFormat('HH:mm')
-                              .format((_currentEntry ?? widget.entry).date),
-                          style:
-                              Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                    color: Colors.grey[600],
-                                  ),
+                          DateFormat('HH:mm').format(e.date),
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodyMedium
+                              ?.copyWith(color: Colors.grey[600]),
                         ),
                       ],
                     ),
-
                     const SizedBox(height: 20),
+
+                    // Images (carousel if multiple)
+                    if (urls.isNotEmpty) ...[
+                      _ImageCarousel(
+                        urls: urls,
+                        onTap: (index) => _openGallery(urls, index),
+                        onIndexChanged: (i) =>
+                            setState(() => _currentImageIndex = i),
+                      ),
+                      const SizedBox(height: 20),
+                    ],
 
                     // Content
                     Text(
-                      (_currentEntry ?? widget.entry).content,
+                      e.content,
                       style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                             height: 1.6,
                             color: Colors.grey[800],
@@ -441,7 +460,7 @@ class _ViewDiaryScreenState extends State<ViewDiaryScreen>
 
             const SizedBox(height: 24),
 
-            // Comments Section
+            // Comments
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -450,24 +469,18 @@ class _ViewDiaryScreenState extends State<ViewDiaryScreen>
                   children: [
                     Row(
                       children: [
-                        Icon(
-                          Icons.comment_outlined,
-                          color: Theme.of(context).primaryColor,
-                        ),
+                        Icon(Icons.comment_outlined,
+                            color: Theme.of(context).primaryColor),
                         const SizedBox(width: 12),
-                        Text(
-                          'Comments',
-                          style:
-                              Theme.of(context).textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                        ),
+                        Text('Comments',
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w600)),
                         const SizedBox(width: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
+                              horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
                             color:
                                 Theme.of(context).primaryColor.withOpacity(0.1),
@@ -491,7 +504,6 @@ class _ViewDiaryScreenState extends State<ViewDiaryScreen>
                     ),
                     const SizedBox(height: 16),
 
-                    // Comments List
                     if (_isLoadingComments)
                       const Center(
                         child: Padding(
@@ -505,31 +517,20 @@ class _ViewDiaryScreenState extends State<ViewDiaryScreen>
                           padding: const EdgeInsets.all(16),
                           child: Column(
                             children: [
-                              Icon(
-                                Icons.comment_outlined,
-                                size: 48,
-                                color: Colors.grey[400],
-                              ),
+                              Icon(Icons.comment_outlined,
+                                  size: 48, color: Colors.grey[400]),
                               const SizedBox(height: 8),
-                              Text(
-                                'No comments yet',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodyMedium
-                                    ?.copyWith(
-                                      color: Colors.grey[600],
-                                    ),
-                              ),
+                              Text('No comments yet',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodyMedium
+                                      ?.copyWith(color: Colors.grey[600])),
                               const SizedBox(height: 4),
-                              Text(
-                                'Be the first to comment!',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(
-                                      color: Colors.grey[500],
-                                    ),
-                              ),
+                              Text('Be the first to comment!',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodySmall
+                                      ?.copyWith(color: Colors.grey[500])),
                             ],
                           ),
                         ),
@@ -539,15 +540,13 @@ class _ViewDiaryScreenState extends State<ViewDiaryScreen>
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
                         itemCount: _comments.length,
-                        itemBuilder: (context, index) {
-                          final comment = _comments[index];
-                          return _buildCommentCard(comment);
-                        },
+                        itemBuilder: (context, index) =>
+                            _buildCommentCard(_comments[index]),
                       ),
 
                     const SizedBox(height: 16),
 
-                    // Add Comment Input
+                    // Add comment
                     Row(
                       children: [
                         Expanded(
@@ -560,9 +559,7 @@ class _ViewDiaryScreenState extends State<ViewDiaryScreen>
                                 borderRadius: BorderRadius.circular(24),
                               ),
                               contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 12,
-                              ),
+                                  horizontal: 16, vertical: 12),
                             ),
                             maxLines: null,
                             textInputAction: TextInputAction.send,
@@ -588,10 +585,8 @@ class _ViewDiaryScreenState extends State<ViewDiaryScreen>
                                   onPressed: _isSubmittingComment
                                       ? null
                                       : _submitComment,
-                                  icon: const Icon(
-                                    Icons.send,
-                                    color: Colors.white,
-                                  ),
+                                  icon: const Icon(Icons.send,
+                                      color: Colors.white),
                                 ),
                         ),
                       ],
@@ -624,9 +619,10 @@ class _ViewDiaryScreenState extends State<ViewDiaryScreen>
                       ? Theme.of(context).primaryColor
                       : Colors.grey[400],
                   child: Text(
-                    comment.authorDisplayName.isNotEmpty
-                        ? comment.authorDisplayName[0].toUpperCase()
-                        : 'U',
+                    (comment.authorDisplayName.isNotEmpty
+                            ? comment.authorDisplayName[0]
+                            : 'U')
+                        .toUpperCase(),
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 12,
@@ -641,15 +637,17 @@ class _ViewDiaryScreenState extends State<ViewDiaryScreen>
                     children: [
                       Text(
                         comment.authorDisplayName,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodyMedium
+                            ?.copyWith(fontWeight: FontWeight.w600),
                       ),
                       Text(
                         DateFormat('MMM dd, yyyy • HH:mm').format(comment.date),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: Colors.grey[600],
-                            ),
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodySmall
+                            ?.copyWith(color: Colors.grey[600]),
                       ),
                     ],
                   ),
@@ -657,12 +655,10 @@ class _ViewDiaryScreenState extends State<ViewDiaryScreen>
                 if (isOwnComment)
                   PopupMenuButton<String>(
                     onSelected: (value) {
-                      if (value == 'delete') {
-                        _deleteComment(comment);
-                      }
+                      if (value == 'delete') _deleteComment(comment);
                     },
-                    itemBuilder: (context) => [
-                      const PopupMenuItem(
+                    itemBuilder: (context) => const [
+                      PopupMenuItem(
                         value: 'delete',
                         child: Row(
                           children: [
@@ -678,13 +674,106 @@ class _ViewDiaryScreenState extends State<ViewDiaryScreen>
               ],
             ),
             const SizedBox(height: 12),
-            Text(
-              comment.content,
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
+            Text(comment.content,
+                style: Theme.of(context).textTheme.bodyMedium),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Simple swipeable image carousel with dot indicators.
+class _ImageCarousel extends StatefulWidget {
+  final List<String> urls;
+  final void Function(int index)? onTap;
+  final void Function(int index)? onIndexChanged;
+
+  const _ImageCarousel({
+    required this.urls,
+    this.onTap,
+    this.onIndexChanged,
+  });
+
+  @override
+  State<_ImageCarousel> createState() => _ImageCarouselState();
+}
+
+class _ImageCarouselState extends State<_ImageCarousel> {
+  late final PageController _pc;
+  int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _pc = PageController();
+  }
+
+  @override
+  void dispose() {
+    _pc.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        SizedBox(
+          height: 250,
+          child: PageView.builder(
+            controller: _pc,
+            itemCount: widget.urls.length,
+            onPageChanged: (i) {
+              setState(() => _index = i);
+              widget.onIndexChanged?.call(i);
+            },
+            itemBuilder: (_, i) => GestureDetector(
+              onTap: () => widget.onTap?.call(i),
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.grey[300]!),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Image.network(
+                    widget.urls[i],
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                      color: Colors.grey[200],
+                      child: const Center(
+                        child: Icon(Icons.error, color: Colors.red, size: 48),
+                      ),
+                    ),
+                    loadingBuilder: (_, child, evt) => evt == null
+                        ? child
+                        : const Center(child: CircularProgressIndicator()),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (widget.urls.length > 1)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(widget.urls.length, (i) {
+              final active = i == _index;
+              return AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                width: active ? 10 : 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  color: active ? Colors.grey[800] : Colors.grey[400],
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              );
+            }),
+          ),
+      ],
     );
   }
 }

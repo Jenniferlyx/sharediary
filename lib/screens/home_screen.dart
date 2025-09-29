@@ -54,7 +54,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       // Shared only
       filteredEntries = entries.where((entry) => entry.isShared).toList();
     }
-    // _selectedTabIndex == 0 means "All", so no filtering needed
 
     // Filter by date if selected
     if (_selectedDate != null) {
@@ -90,7 +89,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         centerTitle: true,
         elevation: 0,
         actions: [
-          // 可留作“心理安慰刷新”，只是重建 UI，不会触发数据拉取（流会自己推送）
           IconButton(
             onPressed: () => setState(() {}),
             icon: const Icon(Icons.refresh),
@@ -302,7 +300,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             children: [
               Row(
                 children: [
-                  if (entry.title != null) ...[
+                  if (entry.title != null && entry.title!.trim().isNotEmpty)
                     Expanded(
                       child: Text(
                         entry.title!,
@@ -312,9 +310,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                  ],
+                    )
+                  else
+                    const Expanded(child: SizedBox.shrink()),
+                  const SizedBox(width: 12),
                   Container(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -333,13 +332,14 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 ],
               ),
               const SizedBox(height: 4),
+
               // 作者名称
               Row(
                 children: [
                   Icon(Icons.person, size: 14, color: Colors.grey[600]),
                   const SizedBox(width: 4),
                   Text(
-                    entry.authorDisplayName,
+                    entry.authorDisplayName ?? 'Unknown',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: Colors.grey[600],
                           fontWeight: FontWeight.w500,
@@ -348,6 +348,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 ],
               ),
               const SizedBox(height: 8),
+
+              // 🔹 Image thumbnails (supports multiple)
+              if (entry.imageUrls.isNotEmpty) ...[
+                _buildImageThumb(entry.imageUrls),
+                const SizedBox(height: 8),
+              ],
+
               Text(
                 entry.content,
                 style: Theme.of(context)
@@ -426,6 +433,119 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     );
   }
 
+  // ---- Image thumbnail helpers ----
+  Widget _buildImageThumb(List<String> urls) {
+    // show at most 4 thumbs; overlay "+N" on the last if there are more
+    final show = urls.take(4).toList();
+    final extra = urls.length - show.length;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const spacing = 8.0;
+        final availableWidth = constraints.maxWidth;
+
+        // two columns, equal tiles
+        final tileWidth = (availableWidth - spacing) / 2;
+        final tileHeight = tileWidth * 9 / 16; // 16:9 tiles (tweak if you want)
+
+        if (show.length == 1) {
+          // single image = one tile with the same aspect as the grid tiles
+          return SizedBox(
+            height: tileHeight,
+            child: _imageBox(
+              child: Image.network(
+                show.first,
+                fit: BoxFit.cover,
+                errorBuilder: _imgErr,
+                loadingBuilder: _imgLoading,
+              ),
+            ),
+          );
+        }
+
+        final rows = (show.length / 2).ceil();
+        final totalHeight = rows * tileHeight + (rows - 1) * spacing;
+
+        return SizedBox(
+          height: totalHeight,
+          child: GridView.builder(
+            padding: EdgeInsets.zero,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: show.length,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              crossAxisSpacing: spacing,
+              mainAxisSpacing: spacing,
+              // match the computed tile size
+              childAspectRatio: tileWidth / tileHeight,
+            ),
+            itemBuilder: (_, i) {
+              final img = Image.network(
+                show[i],
+                fit: BoxFit.cover,
+                errorBuilder: _imgErr,
+                loadingBuilder: _imgLoading,
+              );
+
+              return Stack(
+                children: [
+                  _imageBox(child: img),
+                  if (extra > 0 && i == show.length - 1)
+                    Positioned.fill(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: Colors.black45,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          '+$extra',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 18,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _imageBox({required Widget child}) {
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.grey[300]!),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: child,
+      ),
+    );
+  }
+
+  Widget _imgErr(BuildContext _, Object __, StackTrace? ___) {
+    return Container(
+      color: Colors.grey[200],
+      child: const Center(child: Icon(Icons.error, color: Colors.red, size: 32)),
+    );
+  }
+
+  Widget _imgLoading(BuildContext _, Widget child, ImageChunkEvent? evt) {
+    if (evt == null) return child;
+    return Container(
+      color: Colors.grey[200],
+      child: const Center(child: CircularProgressIndicator()),
+    );
+  }
+
   Color _getMoodColor(String mood) {
     switch (mood.toLowerCase()) {
       case 'happy':
@@ -436,6 +556,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         return Colors.red;
       case 'excited':
         return Colors.orange;
+      case 'anxious':
+        return Colors.purple;
+      case 'grateful':
+        return Colors.indigo;
       case 'calm':
         return Colors.teal;
       default:
@@ -457,11 +581,16 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           CircleAvatar(
             radius: 10,
             backgroundColor: Colors.grey[400]!.withOpacity(0.7),
-            child: Text(comment.authorDisplayName[0].toUpperCase(),
-                style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 8,
-                    fontWeight: FontWeight.bold)),
+            child: Text(
+              (comment.authorDisplayName.isNotEmpty
+                      ? comment.authorDisplayName[0]
+                      : '?')
+                  .toUpperCase(),
+              style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 8,
+                  fontWeight: FontWeight.bold),
+            ),
           ),
           const SizedBox(width: 8),
           Expanded(

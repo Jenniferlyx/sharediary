@@ -10,6 +10,7 @@ class DiaryEntry {
   final String authorDisplayName;
   final bool isShared;
   final String? bindingId;
+  final List<String> imageUrls;
 
   DiaryEntry({
     required this.id,
@@ -21,6 +22,7 @@ class DiaryEntry {
     required this.authorDisplayName,
     this.isShared = false,
     this.bindingId,
+    this.imageUrls = const [],
   });
 
   // Firestore specific methods
@@ -35,6 +37,7 @@ class DiaryEntry {
       'authorDisplayName': authorDisplayName,
       'isShared': isShared,
       'bindingId': bindingId,
+      'imageUrls': imageUrls,
     };
   }
 
@@ -49,6 +52,7 @@ class DiaryEntry {
       authorDisplayName: map['authorDisplayName'] as String? ?? 'User',
       isShared: map['isShared'] ?? false,
       bindingId: map['bindingId'],
+      imageUrls: (map['imageUrls'] as List<dynamic>?)?.cast<String>() ?? [],
     );
   }
 
@@ -62,6 +66,7 @@ class DiaryEntry {
     String? authorDisplayName,
     bool? isShared,
     String? bindingId,
+    List<String>? imageUrls,
   }) {
     return DiaryEntry(
       id: id ?? this.id,
@@ -73,6 +78,7 @@ class DiaryEntry {
       authorDisplayName: authorDisplayName ?? this.authorDisplayName,
       isShared: isShared ?? this.isShared,
       bindingId: bindingId ?? this.bindingId,
+      imageUrls: imageUrls ?? this.imageUrls,
     );
   }
 }
